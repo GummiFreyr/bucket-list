@@ -17,6 +17,24 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fmtDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const niceDate = s => s === today() ? 'Today' : fmtDate(s);
+const WHO = ['Gummi', 'Trixie'];
+const FUND_GOAL = 300000, FUND_BY = '2027-06-01';
+const kr = n => { const v = Math.round(Number(n) || 0); const sign = v < 0 ? '-' : ''; return sign + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' kr'; };
+const parseKr = s => { const t = String(s || '').replace(/\s/g, '').replace(/kr$/i, '').trim(); if (!t) return 0; return Math.round(Number(t.replace(/\./g, '').replace(',', '.'))) || 0; };
+const fmtKrInput = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function monthsLeft(iso) {
+  if (!iso) return 0;
+  const [y, m] = icelandToday();
+  const [Y, M] = iso.split('-').map(Number);
+  return (Y - y) * 12 + (M - m);
+}
+function defaultWho() {
+  const n = me().trim().toLowerCase();
+  if (/^trix/.test(n)) return 'Trixie';
+  if (/^gumm|^gu[dð]m/.test(n)) return 'Gummi';
+  return WHO.includes(me()) ? me() : 'Gummi';
+}
+
 const ICONS = {
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor"/>',
   heart: '<path d="M12 20.3s-7.5-4.5-9.3-9.1C1.5 8 3.4 4.5 6.9 4.5c2 0 3.6 1.1 5.1 3 1.5-1.9 3.1-3 5.1-3 3.5 0 5.4 3.5 4.2 6.7-1.8 4.6-9.3 9.1-9.3 9.1z"/>',
@@ -25,6 +43,7 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.4-2h4.8l1.4 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
   cake: '<path d="M4.5 20h15v-6.5a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2z"/><path d="M4.5 15.5c1.3 1 2.6 1 3.8 0 1.3 1 2.6 1 3.7 0 1.3 1 2.6 1 3.8 0 1.2 1 2.5 1 3.7 0M12 11.5V8"/><path d="M12 3.5c.9 1 1.2 1.8 0 3-1.2-1.2-.9-2 0-3z" fill="currentColor"/>',
+  plane: '<path d="M21 15.5v-2l-8-5V4.2A1.2 1.2 0 0 0 11.8 3 1.2 1.2 0 0 0 10.6 4.2V8.5L3 13.2v2l7.6-2.4V18l-2 1.4V21l3.4-1 3.4 1v-1.6L13.4 18v-5.2z"/>',
   cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 };
 const icon = n => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[n] || '') + '</svg>';
@@ -93,12 +112,32 @@ function loadLocal() { try { DOC = JSON.parse(localStorage.getItem('bl.doc')) ||
 function saveLocal() { localStorage.setItem('bl.doc', JSON.stringify(DOC)); }
 const queue = () => JSON.parse(localStorage.getItem('bl.pq') || '[]');
 const setQueue = q => localStorage.setItem('bl.pq', JSON.stringify(q));
-function canon(doc) { const o = {}; Object.keys(doc.items).sort().forEach(k => o[k] = doc.items[k]); return JSON.stringify(o); }
+function canon(doc) {
+  const o = {}; Object.keys(doc.items || {}).sort().forEach(k => o[k] = doc.items[k]);
+  let fund = null;
+  if (doc.fund) { const deps = {}; Object.keys(doc.fund.deps || {}).sort().forEach(k => deps[k] = doc.fund.deps[k]); fund = { goal: doc.fund.goal, by: doc.fund.by, u: doc.fund.u || 0, deps }; }
+  return JSON.stringify({ items: o, fund });
+}
 function newer(a, b) { if (!a) return b; if (!b) return a; if (a.u !== b.u) return a.u > b.u ? a : b; return JSON.stringify(a) > JSON.stringify(b) ? a : b; }
 // v1 seeded ten starter ideas (ids s01–s10, fixed timestamps). Untouched ones are dropped everywhere; edited ones stay.
 const isSeed = i => /^s\d\d$/.test(i.id) && i.u < 1700000001000 && !i.done;
-function merge(a, b) { const out = { items: {} }; new Set([...Object.keys(a.items || {}), ...Object.keys(b.items || {})]).forEach(k => { const it = newer((a.items || {})[k], (b.items || {})[k]); if (!isSeed(it)) out.items[k] = it; }); return out; }
+function merge(a, b) {
+  const out = { items: {} };
+  new Set([...Object.keys(a.items || {}), ...Object.keys(b.items || {})]).forEach(k => { const it = newer((a.items || {})[k], (b.items || {})[k]); if (!isSeed(it)) out.items[k] = it; });
+  const fa = a.fund, fb = b.fund;
+  if (fa || fb) {
+    const src = ((fb && (fb.u || 0)) > (fa && (fa.u || 0) || 0)) ? fb : (fa || fb);
+    const deps = {};
+    new Set([...Object.keys((fa && fa.deps) || {}), ...Object.keys((fb && fb.deps) || {})]).forEach(k => { deps[k] = newer(((fa && fa.deps) || {})[k], ((fb && fb.deps) || {})[k]); });
+    out.fund = { goal: src.goal ?? FUND_GOAL, by: src.by ?? FUND_BY, u: src.u || 0, deps };
+  }
+  return out;
+}
 function touch(it) { it.u = Math.max(Date.now(), (it.u || 0) + 1); DOC.items[it.id] = it; saveLocal(); render(); sync(); }
+function fundState() { const f = DOC.fund || {}; return { goal: f.goal ?? FUND_GOAL, by: f.by ?? FUND_BY, u: f.u || 0, deps: f.deps || {} }; }
+function liveDeps() { return Object.values(fundState().deps).filter(d => !d.del); }
+function ensureFund() { if (!DOC.fund) DOC.fund = { goal: FUND_GOAL, by: FUND_BY, u: 0, deps: {} }; if (!DOC.fund.deps) DOC.fund.deps = {}; return DOC.fund; }
+function dirtyFund(merged) { return !!(merged.fund && ((merged.fund.u || 0) || Object.keys(merged.fund.deps || {}).length)); }
 
 let syncing = false, again = false, online = true;
 function setSync(state) { const s = $('sync'); s.className = 'sync ' + state; s.querySelector('span').textContent = state === 'busy' ? 'Syncing' : state === 'off' ? 'Offline' : 'Synced'; }
@@ -113,8 +152,8 @@ async function sync() {
     if (txt) { try { remote = JSON.parse(dec.decode(await decBytes(txt))); } catch (e) { throw new Error('cannot read list'); } }
     const merged = merge(DOC, remote || { items: {} });
     const changedLocal = canon(merged) !== canon(DOC);
-    if (remote ? canon(merged) !== canon(remote) : Object.keys(merged.items).length) await rput(listKey(), await encBytes(enc.encode(JSON.stringify(merged))));
-    DOC = merged; saveLocal(); if (changedLocal) render();
+    if (remote ? canon(merged) !== canon(remote) : Object.keys(merged.items).length || dirtyFund(merged)) await rput(listKey(), await encBytes(enc.encode(JSON.stringify(merged))));
+    DOC = merged; saveLocal(); if (changedLocal) { render(); if (view === 'fund') renderFund(); if (view === 'dates') renderDates(); }
     online = true; setSync('');
     keepAlive();
   } catch (e) { online = false; setSync('off'); }
@@ -251,9 +290,108 @@ $('vEdit').onclick = () => { const it = viewIt; closeSheet(); setTimeout(() => o
 $('vUndo').onclick = () => { const it = { ...viewIt, done: false }; viewIt = null; closeSheet(); touch(it); toast('Moved back to our list'); };
 $('sView').addEventListener('transitionend', () => { if (!$('sView').classList.contains('on')) viewIt = null; });
 
+
+/* ---------- vacation fund (same encrypted doc as the list) ---------- */
+function renderFund() {
+  const f = fundState(), deps = liveDeps().sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.u || 0) - (a.u || 0));
+  const saved = deps.reduce((s, d) => s + (d.amt || 0), 0);
+  const goal = f.goal, left = Math.max(0, goal - saved), pct = goal > 0 ? Math.min(100, Math.round(saved / goal * 100)) : 0;
+  const mo = monthsLeft(f.by), each = mo > 0 && left > 0 ? Math.ceil(left / mo / 2) : left > 0 ? left : 0;
+  const reached = saved >= goal && goal > 0;
+  const byTxt = f.by ? new Date(f.by + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const pace = reached ? 'You reached your goal 🎉' : mo > 0 && left > 0 ? `<b>${esc(kr(each))}</b> each a month to get there in time · ${mo} month${mo === 1 ? '' : 's'} left` : left > 0 ? `<b>${esc(kr(left))}</b> to go by ${esc(byTxt)}` : 'Set a goal to start saving';
+  const gTot = deps.filter(d => d.who === 'Gummi').reduce((s, d) => s + d.amt, 0);
+  const tTot = deps.filter(d => d.who === 'Trixie').reduce((s, d) => s + d.amt, 0);
+  $('fund').innerHTML = `<div class="fcard">
+      <div class="fh"><div class="left"><span class="ico">✈️</span>Summer 2027</div><button class="ed" id="editGoal">Edit goal</button></div>
+      <div class="saved">${esc(kr(saved))}</div>
+      <div class="of">of ${esc(kr(goal))} by ${esc(byTxt)}</div>
+      <div class="fbar"><i id="fBarI" style="width:${pct}%"></i></div>
+      <div class="fmeta"><span><b>${pct}%</b> saved</span><span>${reached ? esc(kr(saved - goal)) + ' over' : esc(kr(left)) + ' to go'}</span></div>
+      <div class="fpace">${pace}</div>
+      ${deps.length ? `<div class="fsplit"><span>Gummi<b>${esc(kr(gTot))}</b></span><span>Trixie<b>${esc(kr(tTot))}</b></span></div>` : ''}
+      <button class="btn fadd tap" id="addDep" style="margin-top:16px">Add money</button>
+    </div>
+    <div class="hlabel">History</div>
+    <div class="hist" id="hist">${deps.length ? deps.map((d, k) => `<div class="frow" data-id="${esc(d.id)}" style="animation-delay:${Math.min(k, 8) * 30}ms">
+        <button class="fdel" data-del="${esc(d.id)}">Delete</button>
+        <div class="fin"><div class="who">${esc(d.who)}<div class="dt">${esc(niceDate(d.d))}</div></div><div class="am">${esc(kr(d.amt))}</div></div>
+      </div>`).join('') : `<div class="soft-empty" style="padding:28px 10px"><div class="big">💸</div>Tap Add money when one of you puts something in.</div>`}</div>`;
+  bindFundClicks();
+}
+function bindFundClicks() {
+  const add = $('addDep'), ed = $('editGoal');
+  if (add) add.onclick = () => { haptic(); openDep(); };
+  if (ed) ed.onclick = () => { haptic(); openGoal(); };
+}
+
+(function fundGestures() {
+  const root = $('fund');
+  let row = null, fin = null, x0 = 0, dx = 0, swiping = false, hold = null, moved = false;
+  const start = ev => {
+    const r = ev.target.closest && ev.target.closest('.frow'); if (!r || ev.target.closest('.fdel')) return;
+    const t = ev.touches ? ev.touches[0] : ev; row = r; fin = r.querySelector('.fin'); x0 = t.clientX; dx = 0; moved = false; swiping = true;
+    hold = setTimeout(() => { hold = null; if (!moved && row) { swiping = false; confirmDelete(row.dataset.id); } }, 520);
+  };
+  const move = ev => {
+    if (!swiping || !fin) return; const t = ev.touches ? ev.touches[0] : ev; dx = t.clientX - x0;
+    if (Math.abs(dx) > 8) { moved = true; if (hold) { clearTimeout(hold); hold = null; } if (ev.cancelable) ev.preventDefault(); }
+    const open = row.classList.contains('open') ? -88 : 0;
+    fin.style.transition = 'none'; fin.style.transform = `translateX(${Math.max(-88, Math.min(0, open + dx))}px)`;
+  };
+  const up = () => {
+    if (hold) { clearTimeout(hold); hold = null; }
+    if (!swiping || !fin) { swiping = false; return; }
+    swiping = false; fin.style.transition = ''; fin.style.transform = '';
+    if (moved && dx < -40) { root.querySelectorAll('.frow').forEach(r => r.classList.remove('open')); row.classList.add('open'); }
+    else if (moved && dx > 40) row.classList.remove('open');
+    else if (!moved && row.classList.contains('open')) row.classList.remove('open');
+    row = fin = null;
+  };
+  root.addEventListener('click', ev => { const b = ev.target.closest('[data-del]'); if (b) { ev.preventDefault(); deleteDep(b.dataset.del); } });
+  root.addEventListener('touchstart', start, { passive: true });
+  root.addEventListener('touchmove', move, { passive: false });
+  root.addEventListener('touchend', up);
+  root.addEventListener('mousedown', start);
+  window.addEventListener('mousemove', ev => { if (swiping) move(ev); });
+  window.addEventListener('mouseup', up);
+})();
+
+function confirmDelete(id) { const d = fundState().deps[id]; if (!d || d.del) return; haptic(); if (confirm('Delete ' + kr(d.amt) + ' from ' + d.who + '?')) deleteDep(id); }
+function deleteDep(id) { const d = fundState().deps[id]; if (!d) return; haptic(); ensureFund(); const it = { ...d, del: true }; it.u = Math.max(Date.now(), (it.u || 0) + 1); DOC.fund.deps[id] = it; saveLocal(); renderFund(); sync(); toast('Deleted'); }
+
+let depWho = 'Gummi';
+function paintWho() { $('depWho').querySelectorAll('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === depWho)); }
+function setDepDate(v) { $('depDate').value = v; $('depDateT').textContent = niceDate(v); }
+function openDep() {
+  depWho = defaultWho(); paintWho(); $('depAmt').value = ''; $('depSave').disabled = true; setDepDate(today());
+  $('kbProxy').focus(); sheet('sDep'); setTimeout(() => $('depAmt').focus({ preventScroll: true }), 60);
+}
+$('depWho').onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; depWho = b.dataset.who; haptic(); paintWho(); };
+['pointerdown', 'mousedown'].forEach(ev => $('depWho').addEventListener(ev, e => { if (e.target.closest('[data-who]') && e.cancelable) e.preventDefault(); }, { passive: false }));
+$('depDate').onchange = () => setDepDate($('depDate').value || today());
+$('depAmt').addEventListener('input', () => { $('depSave').disabled = parseKr($('depAmt').value) <= 0; });
+$('depAmt').addEventListener('blur', () => { const n = parseKr($('depAmt').value); if (n) $('depAmt').value = fmtKrInput(n); });
+$('depAmt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveDep(); } });
+$('depSave').onclick = () => saveDep();
+function saveDep() {
+  const amt = parseKr($('depAmt').value); if (amt <= 0) return;
+  const dep = { id: Date.now().toString(36) + rid(6), amt, who: depWho, d: $('depDate').value || today(), c: Date.now(), u: Date.now() };
+  haptic(); closeSheet(); ensureFund(); DOC.fund.deps[dep.id] = dep; saveLocal(); if (view !== 'fund') go('fund'); renderFund(); sync(); toast('Added ' + kr(amt) + ' 💕');
+}
+function openGoal() {
+  const f = fundState(); $('goalAmt').value = fmtKrInput(f.goal); $('goalDate').value = f.by; sheet('sGoal'); setTimeout(() => $('goalAmt').focus({ preventScroll: true }), 60);
+}
+$('goalAmt').addEventListener('blur', () => { const n = parseKr($('goalAmt').value); if (n) $('goalAmt').value = fmtKrInput(n); });
+$('goalSave').onclick = () => {
+  const goal = parseKr($('goalAmt').value); if (goal <= 0) return;
+  const by = $('goalDate').value || FUND_BY;
+  haptic(); closeSheet(); const f = ensureFund(); f.goal = goal; f.by = by; f.u = Date.now(); saveLocal(); renderFund(); sync(); toast('Goal updated');
+};
+
 /* ---------- events ---------- */
 function fabState() { $('addBtn').classList.toggle('away', view !== 'list' || !live().length); }
-function go(v) { view = v; fabState(); if (v === 'dates') renderDates(); document.querySelectorAll('nav .tb').forEach(b => b.classList.toggle('on', b.dataset.v === v)); document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); $('scroller').scrollTo({ top: 0 }); }
+function go(v) { view = v; fabState(); if (v === 'dates') renderDates(); if (v === 'fund') renderFund(); document.querySelectorAll('nav .tb').forEach(b => b.classList.toggle('on', b.dataset.v === v)); document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); $('scroller').scrollTo({ top: 0 }); }
 document.querySelectorAll('nav .tb').forEach(b => b.onclick = () => { haptic(); if (view === b.dataset.v) $('scroller').scrollTo({ top: 0, behavior: 'smooth' }); else go(b.dataset.v); });
 $('addBtn').onclick = () => { haptic(); openEdit(null); };
 $('firstBtn').onclick = () => { haptic(); openEdit(null); };
@@ -294,4 +432,4 @@ paintIcons(); loadLocal(); render();
   $('lock').hidden = false;
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.BL = { doc: () => DOC, sync, merge, state: () => ({ NS, online }) };
+window.BL = { doc: () => DOC, sync, merge, fundState, kr, parseKr, monthsLeft, state: () => ({ NS, online }) };
