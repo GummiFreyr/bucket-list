@@ -24,9 +24,11 @@ const parseKr = s => { const t = String(s || '').replace(/\s/g, '').replace(/kr$
 const fmtKrInput = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function monthsLeft(iso) {
   if (!iso) return 0;
-  const [y, m] = icelandToday();
-  const [Y, M] = iso.split('-').map(Number);
-  return (Y - y) * 12 + (M - m);
+  const [y, m, d] = icelandToday();
+  const [Y, M, D] = iso.split('-').map(Number);
+  let n = (Y - y) * 12 + (M - m);
+  if (D > d) n += 1; // still have the deadline month to save (e.g. 28 Feb from 2 Dec)
+  return n;
 }
 function defaultWho() {
   const n = me().trim().toLowerCase();
@@ -43,7 +45,7 @@ const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.4-2h4.8l1.4 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
   cake: '<path d="M4.5 20h15v-6.5a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2z"/><path d="M4.5 15.5c1.3 1 2.6 1 3.8 0 1.3 1 2.6 1 3.7 0 1.3 1 2.6 1 3.8 0 1.2 1 2.5 1 3.7 0M12 11.5V8"/><path d="M12 3.5c.9 1 1.2 1.8 0 3-1.2-1.2-.9-2 0-3z" fill="currentColor"/>',
-  plane: '<path d="M21 15.5v-2l-8-5V4.2A1.2 1.2 0 0 0 11.8 3 1.2 1.2 0 0 0 10.6 4.2V8.5L3 13.2v2l7.6-2.4V18l-2 1.4V21l3.4-1 3.4 1v-1.6L13.4 18v-5.2z"/>',
+  coins: '<ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V7"/><path d="M4.5 11v4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-4"/>',
   cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 };
 const icon = n => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[n] || '') + '</svg>';
@@ -293,6 +295,8 @@ $('sView').addEventListener('transitionend', () => { if (!$('sView').classList.c
 
 /* ---------- vacation fund (same encrypted doc as the list) ---------- */
 function renderFund() {
+  const box = $('fundBox'); if (!box) return;
+
   const f = fundState(), deps = liveDeps().sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.u || 0) - (a.u || 0));
   const saved = deps.reduce((s, d) => s + (d.amt || 0), 0);
   const goal = f.goal, left = Math.max(0, goal - saved), pct = goal > 0 ? Math.min(100, Math.round(saved / goal * 100)) : 0;
@@ -302,7 +306,7 @@ function renderFund() {
   const pace = reached ? 'You reached your goal 🎉' : mo > 0 && left > 0 ? `<b>${esc(kr(each))}</b> each a month to get there in time · ${mo} month${mo === 1 ? '' : 's'} left` : left > 0 ? `<b>${esc(kr(left))}</b> to go by ${esc(byTxt)}` : 'Set a goal to start saving';
   const gTot = deps.filter(d => d.who === 'Gummi').reduce((s, d) => s + d.amt, 0);
   const tTot = deps.filter(d => d.who === 'Trixie').reduce((s, d) => s + d.amt, 0);
-  $('fund').innerHTML = `<div class="fcard">
+  box.innerHTML = `<div class="fcard">
       <div class="fh"><div class="left"><span class="ico">✈️</span>Summer 2027</div><button class="ed" id="editGoal">Edit goal</button></div>
       <div class="saved">${esc(kr(saved))}</div>
       <div class="of">of ${esc(kr(goal))} by ${esc(byTxt)}</div>
@@ -326,7 +330,7 @@ function bindFundClicks() {
 }
 
 (function fundGestures() {
-  const root = $('fund');
+  const root = $('fundBox'); if (!root) return;
   let row = null, fin = null, x0 = 0, dx = 0, swiping = false, hold = null, moved = false;
   const start = ev => {
     const r = ev.target.closest && ev.target.closest('.frow'); if (!r || ev.target.closest('.fdel')) return;
@@ -391,7 +395,7 @@ $('goalSave').onclick = () => {
 
 /* ---------- events ---------- */
 function fabState() { $('addBtn').classList.toggle('away', view !== 'list' || !live().length); }
-function go(v) { view = v; fabState(); if (v === 'dates') renderDates(); if (v === 'fund') renderFund(); document.querySelectorAll('nav .tb').forEach(b => b.classList.toggle('on', b.dataset.v === v)); document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); $('scroller').scrollTo({ top: 0 }); }
+function go(v) { view = v; fabState(); document.querySelectorAll('nav .tb').forEach(b => b.classList.toggle('on', b.dataset.v === v)); document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); $('scroller').scrollTo({ top: 0 }); if (v === 'dates') renderDates(); if (v === 'fund') renderFund(); }
 document.querySelectorAll('nav .tb').forEach(b => b.onclick = () => { haptic(); if (view === b.dataset.v) $('scroller').scrollTo({ top: 0, behavior: 'smooth' }); else go(b.dataset.v); });
 $('addBtn').onclick = () => { haptic(); openEdit(null); };
 $('firstBtn').onclick = () => { haptic(); openEdit(null); };

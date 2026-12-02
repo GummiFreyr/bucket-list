@@ -57,8 +57,9 @@ svg.ic{width:1em;height:1em;display:block;flex:none;pointer-events:none}
 
 /* list */
 .list{display:flex;flex-direction:column;gap:10px}
-.item{background:var(--card);border-radius:18px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;padding:16px 14px 16px 16px;animation:itemIn .5s var(--spring) both;text-align:left;width:100%}
+.item{background:var(--card);border-radius:18px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;padding:16px 14px 16px 16px;animation:itemIn .5s var(--spring);text-align:left;width:100%}
 @keyframes itemIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.item,.hello,.mem,.dcard,.fcard{animation:none}}
 .item.out{animation:itemOut .5s var(--ease) forwards}
 @keyframes itemOut{to{opacity:0;transform:scale(.92);height:0;margin:-5px 0;padding-top:0;padding-bottom:0}}
 .item .emo{font-size:22px;width:28px;text-align:center;flex:none}
@@ -69,7 +70,7 @@ svg.ic{width:1em;height:1em;display:block;flex:none;pointer-events:none}
 .check.on{background:var(--pink);border-color:var(--pink);transform:scale(1.1)}
 
 /* empty */
-.hello{background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:40px 26px 28px;text-align:center;margin-top:6px;animation:itemIn .7s var(--spring) both}
+.hello{background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:40px 26px 28px;text-align:center;margin-top:6px;animation:itemIn .7s var(--spring)}
 .hello .hh{width:96px;height:96px;margin:0 auto 20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd1dc,#ff8fa8 60%,#ff5a7d);display:grid;place-items:center;color:#fff;font-size:44px;box-shadow:0 12px 30px rgba(255,55,95,.28);animation:beat 2.6s ease-in-out infinite}
 @keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.07)}24%{transform:scale(1)}36%{transform:scale(1.05)}}
 .hello h2{margin:0 0 8px;font-size:24px;letter-spacing:-.5px}
@@ -79,7 +80,7 @@ svg.ic{width:1em;height:1em;display:block;flex:none;pointer-events:none}
 
 /* memory wall */
 .wall{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mem{position:relative;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,var(--soft),var(--soft2));aspect-ratio:3/4;box-shadow:var(--shadow);animation:itemIn .55s var(--spring) both;text-align:left;display:block;width:100%}
+.mem{position:relative;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,var(--soft),var(--soft2));aspect-ratio:3/4;box-shadow:var(--shadow);animation:itemIn .55s var(--spring);text-align:left;display:block;width:100%}
 .mem.hero{grid-column:1/-1;aspect-ratio:4/3}
 .mem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity .6s ease,transform 1.2s var(--ease)}
 .mem img.ld{opacity:1;transform:none}
@@ -104,7 +105,7 @@ nav.tabs .tb.on{color:var(--pink)}
 .fab.away{transform:scale(.4);opacity:0;pointer-events:none}
 /* dates */
 .dates{display:flex;flex-direction:column;gap:12px}
-.dcard{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:18px 20px;display:flex;align-items:center;gap:16px;animation:itemIn .55s var(--spring) both}
+.dcard{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:18px 20px;display:flex;align-items:center;gap:16px;animation:itemIn .55s var(--spring)}
 .dcard .de{width:52px;height:52px;border-radius:16px;background:var(--soft);display:grid;place-items:center;font-size:26px;flex:none}
 .dcard .dm{flex:1;min-width:0}
 .dcard .dn{font-size:17px;font-weight:600;letter-spacing:-.2px}
@@ -120,7 +121,7 @@ nav.tabs .tb.on{color:var(--pink)}
 
 
 /* fund */
-.fcard{background:var(--card);border-radius:24px;box-shadow:var(--shadow);padding:20px 20px 18px;animation:itemIn .55s var(--spring) both}
+.fcard{background:var(--card);border-radius:24px;box-shadow:var(--shadow);padding:20px 20px 18px;animation:itemIn .55s var(--spring)}
 .fcard .fh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .fcard .fh .left{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
 .fcard .fh .ico{width:36px;height:36px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:18px}
@@ -253,7 +254,7 @@ nav.tabs .tb.on{color:var(--pink)}
     <section class="view" id="v-fund">
       <div class="top"><h1>Vacation fund</h1></div>
       <div class="sub">For our summer 2027 trip</div>
-      <div id="fund"></div>
+      <div id="fundBox"></div>
     </section>
     <section class="view" id="v-done">
       <div class="top"><h1>Done Together</h1></div>
@@ -268,7 +269,7 @@ nav.tabs .tb.on{color:var(--pink)}
   <button class="tb on" data-v="list" id="tabList"><i data-ic="list"></i>Our list</button>
   <button class="tb" data-v="done" id="tabDone"><i data-ic="heart"></i>Memories</button>
   <button class="tb" data-v="dates" id="tabDates"><i data-ic="cake"></i>Dates</button>
-  <button class="tb" data-v="fund" id="tabFund"><i data-ic="plane"></i>Fund</button>
+  <button class="tb" data-v="fund" id="tabFund"><i data-ic="coins"></i>Fund</button>
 </div></nav>
 
 <div class="dim" id="dim"></div>
