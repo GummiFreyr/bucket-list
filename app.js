@@ -18,7 +18,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const fmtDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const niceDate = s => s === today() ? 'Today' : fmtDate(s);
 const WHO = ['Gummi', 'Trixie'];
-const FUND_GOAL = 300000, FUND_BY = '2027-06-01';
+const FUND_GOAL = 500000, FUND_BY = '2027-02-28';
 const kr = n => { const v = Math.round(Number(n) || 0); const sign = v < 0 ? '-' : ''; return sign + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' kr'; };
 const parseKr = s => { const t = String(s || '').replace(/\s/g, '').replace(/kr$/i, '').trim(); if (!t) return 0; return Math.round(Number(t.replace(/\./g, '').replace(',', '.'))) || 0; };
 const fmtKrInput = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
