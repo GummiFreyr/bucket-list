@@ -484,5 +484,12 @@ paintIcons(); loadLocal(); render();
   if (k) { await useBits(unb64(k)); if (me()) { sync(); return; } askName("What's your name?"); }
   $('lock').hidden = false;
 })();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    reg.update();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+}
 window.BL = { doc: () => DOC, sync, merge, fundState, kr, parseKr, fmtKrInput, monthsLeft, state: () => ({ NS, online }) };
