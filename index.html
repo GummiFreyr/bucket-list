@@ -59,7 +59,7 @@ svg.ic{width:1em;height:1em;display:block;flex:none;pointer-events:none}
 .list{display:flex;flex-direction:column;gap:10px}
 .item{background:var(--card);border-radius:18px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;padding:16px 14px 16px 16px;animation:itemIn .5s var(--spring);text-align:left;width:100%}
 @keyframes itemIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion: reduce){.item,.hello,.mem,.dcard,.fcard{animation:none}}
+@media (prefers-reduced-motion: reduce){.item,.hello,.mem,.dcard,.fcard,.frow.in,.okpop,.okpop.on{animation:none!important;opacity:1;transform:none}.okpop{display:none}.buy{transition:opacity .2s}.buy:active{transform:none}}
 .item.out{animation:itemOut .5s var(--ease) forwards}
 @keyframes itemOut{to{opacity:0;transform:scale(.92);height:0;margin:-5px 0;padding-top:0;padding-bottom:0}}
 .item .emo{font-size:22px;width:28px;text-align:center;flex:none}
@@ -137,7 +137,20 @@ nav.tabs .tb.on{color:var(--pink)}
 .fsplit{display:flex;gap:8px;margin-top:12px}
 .fsplit span{flex:1;background:var(--fill);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut)}
 .fsplit b{display:block;font-size:16px;color:var(--txt);margin-top:2px;letter-spacing:-.2px}
-.fadd{margin-top:14px}
+.buy{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:56px;min-height:56px;margin-top:16px;border-radius:28px;color:#fff;font-size:18px;font-weight:700;letter-spacing:-.3px;
+  background:linear-gradient(105deg,#ff375f 0%,#ff5a7d 52%,#34c759 130%);
+  box-shadow:0 8px 22px rgba(255,55,95,.32);transition:transform .35s var(--spring),box-shadow .2s,opacity .2s}
+.buy:active{transform:scale(.96);box-shadow:0 3px 10px rgba(255,55,95,.22)}
+.buy:disabled{opacity:.4;transform:none;box-shadow:none}
+.buy .plus{font-size:22px;font-weight:600;line-height:1;margin-top:-1px}
+.okpop{position:fixed;inset:0;z-index:97;display:grid;place-items:center;pointer-events:none;opacity:0}
+.okpop.on{animation:okIn .9s var(--spring)}
+.okpop .badge{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#34c759,#30d158);color:#fff;display:grid;place-items:center;font-size:34px;font-weight:700;box-shadow:0 10px 28px rgba(52,199,89,.35)}
+@keyframes okIn{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.08)}65%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92)}}
+.frow.in{animation:rowIn .55s var(--ease) both}
+@keyframes rowIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+.fcard .saved{font-variant-numeric:tabular-nums}
+
 .hlabel{font-size:13px;font-weight:600;color:var(--mut);letter-spacing:.2px;text-transform:uppercase;margin:22px 2px 10px}
 .hist{display:flex;flex-direction:column;gap:8px}
 .frow{position:relative;border-radius:16px;overflow:hidden;background:#ff3b30}
@@ -310,10 +323,11 @@ nav.tabs .tb.on{color:var(--pink)}
 <!-- add deposit -->
 <div class="sheet" id="sDep"><div class="in">
   <div class="grab"></div>
-  <div class="shead"><button class="x" data-close>Cancel</button><h2>Add money</h2><button class="x r" id="depSave" disabled>Add</button></div>
+  <div class="shead"><button class="x" data-close>Cancel</button><h2>Add money</h2><span style="min-width:60px"></span></div>
   <div class="amt-wrap"><input class="big-in" id="depAmt" placeholder="0" inputmode="numeric" autocomplete="off" enterkeyhint="done"><span class="kr">kr</span></div>
   <div class="who-picks" id="depWho"><button type="button" data-who="Gummi">Gummi</button><button type="button" data-who="Trixie">Trixie</button></div>
   <div class="when"><span class="pill"><i data-ic="cal"></i><span id="depDateT"></span><input type="date" id="depDate"></span></div>
+  <button class="buy" id="depSave" disabled><span class="plus">+</span> Add money</button>
 </div></div>
 
 <!-- edit goal -->
@@ -337,6 +351,7 @@ nav.tabs .tb.on{color:var(--pink)}
   <button class="btn" id="lockBtn">Unlock</button>
 </div></div>
 
+<div class="okpop" id="okPop" aria-hidden="true"><span class="badge">✓</span></div>
 <div class="toast" id="toast"></div>
 <input id="kbProxy" aria-hidden="true" tabindex="-1">
 <label class="hap" id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>

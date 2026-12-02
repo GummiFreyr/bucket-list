@@ -294,9 +294,10 @@ $('sView').addEventListener('transitionend', () => { if (!$('sView').classList.c
 
 
 /* ---------- vacation fund (same encrypted doc as the list) ---------- */
-function renderFund() {
+function reduceMotion() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function renderFund(opt) {
   const box = $('fundBox'); if (!box) return;
-
+  opt = opt || {};
   const f = fundState(), deps = liveDeps().sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.u || 0) - (a.u || 0));
   const saved = deps.reduce((s, d) => s + (d.amt || 0), 0);
   const goal = f.goal, left = Math.max(0, goal - saved), pct = goal > 0 ? Math.min(100, Math.round(saved / goal * 100)) : 0;
@@ -306,23 +307,52 @@ function renderFund() {
   const pace = reached ? 'You reached your goal 🎉' : mo > 0 && left > 0 ? `<b>${esc(kr(each))}</b> each a month to get there in time · ${mo} month${mo === 1 ? '' : 's'} left` : left > 0 ? `<b>${esc(kr(left))}</b> to go by ${esc(byTxt)}` : 'Set a goal to start saving';
   const gTot = deps.filter(d => d.who === 'Gummi').reduce((s, d) => s + d.amt, 0);
   const tTot = deps.filter(d => d.who === 'Trixie').reduce((s, d) => s + d.amt, 0);
+  const fresh = opt.freshId, from = opt.fromSaved, anim = from != null && from !== saved && !reduceMotion();
+  const showSaved = anim ? from : saved, showPct = anim ? (goal > 0 ? Math.min(100, Math.round(from / goal * 100)) : 0) : pct;
   box.innerHTML = `<div class="fcard">
       <div class="fh"><div class="left"><span class="ico">✈️</span>Summer 2027</div><button class="ed" id="editGoal">Edit goal</button></div>
-      <div class="saved">${esc(kr(saved))}</div>
+      <div class="saved">${esc(kr(showSaved))}</div>
       <div class="of">of ${esc(kr(goal))} by ${esc(byTxt)}</div>
-      <div class="fbar"><i id="fBarI" style="width:${pct}%"></i></div>
+      <div class="fbar"><i id="fBarI" style="width:${showPct}%"></i></div>
       <div class="fmeta"><span><b>${pct}%</b> saved</span><span>${reached ? esc(kr(saved - goal)) + ' over' : esc(kr(left)) + ' to go'}</span></div>
       <div class="fpace">${pace}</div>
       ${deps.length ? `<div class="fsplit"><span>Gummi<b>${esc(kr(gTot))}</b></span><span>Trixie<b>${esc(kr(tTot))}</b></span></div>` : ''}
-      <button class="btn fadd tap" id="addDep" style="margin-top:16px">Add money</button>
+      <button class="buy" id="addDep"><span class="plus">+</span> Add money</button>
     </div>
     <div class="hlabel">History</div>
-    <div class="hist" id="hist">${deps.length ? deps.map((d, k) => `<div class="frow" data-id="${esc(d.id)}" style="animation-delay:${Math.min(k, 8) * 30}ms">
+    <div class="hist" id="hist">${deps.length ? deps.map((d, k) => `<div class="frow${fresh && d.id === fresh ? ' in' : ''}" data-id="${esc(d.id)}" style="animation-delay:${fresh && d.id === fresh ? '0ms' : Math.min(k, 8) * 30 + 'ms'}">
         <button class="fdel" data-del="${esc(d.id)}">Delete</button>
         <div class="fin"><div class="who">${esc(d.who)}<div class="dt">${esc(niceDate(d.d))}</div></div><div class="am">${esc(kr(d.amt))}</div></div>
       </div>`).join('') : `<div class="soft-empty" style="padding:28px 10px"><div class="big">💸</div>Tap Add money when one of you puts something in.</div>`}</div>`;
   bindFundClicks();
+  if (anim) {
+    const bar = $('fBarI'), num = box.querySelector('.saved');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (bar) { bar.style.transition = 'width .9s var(--ease)'; bar.style.width = pct + '%'; }
+      countKr(num, from, saved, 800);
+    }));
+  }
 }
+function countKr(el, from, to, ms) {
+  if (!el) return;
+  if (!ms) { el.textContent = kr(to); return; }
+  const t0 = performance.now();
+  const tick = now => {
+    const t = Math.min(1, (now - t0) / ms);
+    const e = 1 - Math.pow(1 - t, 3);
+    el.textContent = kr(Math.round(from + (to - from) * e));
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function fundPop() {
+  const pop = $('okPop'); if (!pop || reduceMotion()) return;
+  pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on');
+  clearTimeout(fundPop._t); fundPop._t = setTimeout(() => pop.classList.remove('on'), 950);
+  const r = (document.querySelector('.fcard .saved') || pop).getBoundingClientRect();
+  hearts(r.left + r.width / 2, r.top + r.height / 2, 8);
+}
+
 function bindFundClicks() {
   const add = $('addDep'), ed = $('editGoal');
   if (add) add.onclick = () => { haptic(); openDep(); };
@@ -368,25 +398,44 @@ let depWho = 'Gummi';
 function paintWho() { $('depWho').querySelectorAll('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === depWho)); }
 function setDepDate(v) { $('depDate').value = v; $('depDateT').textContent = niceDate(v); }
 function openDep() {
-  depWho = defaultWho(); paintWho(); $('depAmt').value = ''; $('depSave').disabled = true; setDepDate(today());
+  depWho = defaultWho(); paintWho(); $('depAmt').value = ''; $('depSave').disabled = true; $('depSave').innerHTML = '<span class="plus">+</span> Add money'; setDepDate(today());
   $('kbProxy').focus(); sheet('sDep'); setTimeout(() => $('depAmt').focus({ preventScroll: true }), 60);
 }
 $('depWho').onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; depWho = b.dataset.who; haptic(); paintWho(); };
 ['pointerdown', 'mousedown'].forEach(ev => $('depWho').addEventListener(ev, e => { if (e.target.closest('[data-who]') && e.cancelable) e.preventDefault(); }, { passive: false }));
 $('depDate').onchange = () => setDepDate($('depDate').value || today());
-$('depAmt').addEventListener('input', () => { $('depSave').disabled = parseKr($('depAmt').value) <= 0; });
-$('depAmt').addEventListener('blur', () => { const n = parseKr($('depAmt').value); if (n) $('depAmt').value = fmtKrInput(n); });
+function typeKr(el, onVal) {
+  const apply = () => {
+    const digits = String(el.value || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+    const formatted = digits ? fmtKrInput(Number(digits)) : '';
+    if (el.value !== formatted) el.value = formatted;
+    try { const n = el.value.length; el.setSelectionRange(n, n); } catch (e) {}
+    if (onVal) onVal(digits);
+  };
+  el.addEventListener('input', apply);
+  el.addEventListener('blur', apply);
+}
+typeKr($('depAmt'), digits => {
+  const n = Number(digits) || 0;
+  $('depSave').disabled = n <= 0;
+  $('depSave').innerHTML = n ? '<span class="plus">+</span> Add ' + fmtKrInput(n) + ' kr' : '<span class="plus">+</span> Add money';
+});
 $('depAmt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveDep(); } });
 $('depSave').onclick = () => saveDep();
 function saveDep() {
   const amt = parseKr($('depAmt').value); if (amt <= 0) return;
   const dep = { id: Date.now().toString(36) + rid(6), amt, who: depWho, d: $('depDate').value || today(), c: Date.now(), u: Date.now() };
-  haptic(); closeSheet(); ensureFund(); DOC.fund.deps[dep.id] = dep; saveLocal(); if (view !== 'fund') go('fund'); renderFund(); sync(); toast('Added ' + kr(amt) + ' 💕');
+  const fromSaved = liveDeps().reduce((s, d) => s + (d.amt || 0), 0);
+  haptic(); closeSheet(); ensureFund(); DOC.fund.deps[dep.id] = dep; saveLocal();
+  if (view !== 'fund') go('fund');
+  renderFund({ fromSaved, freshId: dep.id });
+  fundPop();
+  sync();
 }
 function openGoal() {
   const f = fundState(); $('goalAmt').value = fmtKrInput(f.goal); $('goalDate').value = f.by; sheet('sGoal'); setTimeout(() => $('goalAmt').focus({ preventScroll: true }), 60);
 }
-$('goalAmt').addEventListener('blur', () => { const n = parseKr($('goalAmt').value); if (n) $('goalAmt').value = fmtKrInput(n); });
+typeKr($('goalAmt'));
 $('goalSave').onclick = () => {
   const goal = parseKr($('goalAmt').value); if (goal <= 0) return;
   const by = $('goalDate').value || FUND_BY;
@@ -436,4 +485,4 @@ paintIcons(); loadLocal(); render();
   $('lock').hidden = false;
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.BL = { doc: () => DOC, sync, merge, fundState, kr, parseKr, monthsLeft, state: () => ({ NS, online }) };
+window.BL = { doc: () => DOC, sync, merge, fundState, kr, parseKr, fmtKrInput, monthsLeft, state: () => ({ NS, online }) };
